@@ -91,6 +91,25 @@ class ActiveLifecycleRegistry
         return $this->consoleDepth;
     }
 
+    /**
+     * Run a command as if it were the outermost one, for `perfbase:show --run`.
+     */
+    public function apart(callable $run): void
+    {
+        $lifecycle = $this->activeConsoleLifecycle;
+        $depth = $this->consoleDepth;
+        $this->activeConsoleLifecycle = null;
+        $this->consoleDepth = 0;
+
+        try {
+            $run();
+        } finally {
+            $this->clearActiveConsoleLifecycle();
+            $this->activeConsoleLifecycle = $lifecycle;
+            $this->consoleDepth = $depth;
+        }
+    }
+
     public function reset(): void
     {
         $this->clearHttpLifecycles();

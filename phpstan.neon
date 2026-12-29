@@ -7,3 +7,7 @@ parameters:
         - tools/phpstan/bootstrap.php
     parallel:
         maximumNumberOfProcesses: 1
+    ignoreErrors:
+        # In the extension, checked with function_exists() before the first use.
+        - '#^Function perfbase_decode not found\.$#'
+    reportUnmatchedIgnoredErrors: false

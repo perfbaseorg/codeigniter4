@@ -148,6 +148,11 @@ abstract class TraceBuffer
     }
 
     /**
+     * The payload of the trace that came last, left where it is.
+     */
+    abstract public function newest(): ?string;
+
+    /**
      * Let go of what was opened to store a trace.
      */
     protected function close(): void

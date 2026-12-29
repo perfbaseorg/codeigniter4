@@ -223,10 +223,11 @@ Then add `tasks:run` to `excludeConsole`, or every run of the scheduler records 
 
 - `php spark perfbase:sync --dry-run` shows how much is waiting.
 - `php spark perfbase:clear` deletes what is waiting. It asks first; `--force` does not.
+- `php spark perfbase:show` prints the newest waiting trace. See [Show what is sent](#show-what-is-sent).
 - With `file`, only the owner can read the folder, so run the cron line as the same user as your app. Each server has its own folder and needs its own cron line. A `bufferPath` inside the web folder is refused and traces are sent at once.
 - With `database`, a trace saved while your app has a transaction open goes over a second connection, so it never joins or breaks that transaction. SQLite allows one writer: there such a trace is dropped if your transaction has already written.
 - A trace too large to save within PHP's `memory_limit` is dropped and logged.
-- The two commands are never profiled.
+- The `perfbase:sync`, `perfbase:clear` and `perfbase:show` commands are never profiled.
 - If a query fails, CodeIgniter writes its own log entry with the database's error message.
 
 ### Limits
@@ -238,6 +239,17 @@ Then add `tasks:run` to `excludeConsole`, or every run of the scheduler records 
 - One upload may take 60 seconds; `timeout` only limits how long connecting may take.
 - A run stops after 50 seconds. A run that is killed loses nothing; its traces are free again after 2 minutes. A trace the ingest had already accepted may then be sent twice.
 - The buffer's log lines have the level `error`, because CodeIgniter's production setting drops warnings.
+
+## Show what is sent
+
+`perfbase:show` prints a trace in readable form and sends nothing: its attributes, calls, queries, messages and server details.
+
+```bash
+php spark perfbase:show --run "orders:import --limit 5"   # run a command and print its trace
+php spark perfbase:show                                   # the newest trace that waits (database or file)
+```
+
+`--run` really runs the command. It ignores the sample rate, but not your `includeConsole` and `excludeConsole` lists. It needs an extension that has `perfbase_decode()`.
 
 ## Verification and Diagnostics
 

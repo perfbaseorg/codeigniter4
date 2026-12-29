@@ -36,8 +36,8 @@ class ConsoleCommandLifecycle extends AbstractProfiler
             return false;
         }
 
-        // Sending traces must not make new ones, whatever the filters say.
-        if (in_array($this->command, ['perfbase:sync', 'perfbase:clear'], true)) {
+        // Sending or showing traces must not make new ones, whatever the filters say.
+        if (in_array($this->command, ['perfbase:sync', 'perfbase:clear', 'perfbase:show'], true)) {
             return false;
         }
 
