@@ -52,6 +52,14 @@ final class PerfbaseConfigTest extends TestCase
         self::assertSame(FeatureFlags::DefaultFlags, $config->flags);
     }
 
+    public function testTheDefaultFlagsLeaveTheListOfRunningProgramsOutAndDescribeTheServer(): void
+    {
+        $flags = (new Perfbase())->flags;
+
+        self::assertSame(33028193, $flags);
+        self::assertSame(0, $flags & FeatureFlags::TrackProcessList);
+    }
+
     public function testStringEnvValuesProduceAValidSdkConfig(): void
     {
         $this->setEnv('perfbase.apiKey', 'test-key');

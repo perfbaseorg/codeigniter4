@@ -41,7 +41,7 @@ Not supported in v1:
 - PHP `>=8.2 <8.7`
 - CodeIgniter `^4.3.8` (verified up to `4.7`)
 - Perfbase PHP extension
-- `perfbase/php-sdk` `^1.10`
+- `perfbase/php-sdk` `^1.11`
 
 Optional:
 
@@ -158,7 +158,7 @@ perfbase.bufferPath=
 
 A blank value (for example `perfbase.flags=`) means "not set" and keeps the default from the config class. Numeric values such as `perfbase.timeout=12` are cast to the types the SDK requires.
 
-`perfbase.flags` is the SDK `FeatureFlags` bitmask. Leave it blank for `FeatureFlags::DefaultFlags` (every feature except `TrackCpuTime` and `TrackMemoryAllocation`). `0` enables every feature except the opt-in flags `UsePreciseClock` and `TrackCpuTime`; a mask containing only opt-in flags adds them to that set, and any mask containing a regular flag is used exactly. See the SDK `FeatureFlags` class for the list (`TrackPdo`, `TrackHttp`, `TrackCaches`, `TrackExceptions`, and so on).
+`perfbase.flags` is the SDK `FeatureFlags` bitmask. Leave it blank for `FeatureFlags::DefaultFlags` (every feature except `TrackCpuTime`, `TrackMemoryAllocation` and `TrackProcessList`). `0` enables every feature except the opt-in flags `UsePreciseClock`, `TrackCpuTime` and `TrackProcessList`; a mask containing only opt-in flags adds them to that set, and any mask containing a regular flag is used exactly. See the SDK `FeatureFlags` class for the list (`TrackPdo`, `TrackHttp`, `TrackCaches`, `TrackExceptions`, `TrackHost`, and so on). `TrackHost` describes the server: host name, kernel, processors, memory and disks.
 
 `profileHttpStatusCodes` is a comma-separated allowlist. The default behavior is equivalent to `[...range(200, 299), ...range(500, 599)]`, so 404 responses are dropped by default while 5xx responses are kept.
 
