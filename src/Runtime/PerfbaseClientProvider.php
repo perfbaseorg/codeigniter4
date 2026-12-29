@@ -19,6 +19,7 @@ class PerfbaseClientProvider
 
     private ?Perfbase $client = null;
     private bool $initialized = false;
+    private ?object $traceOwner = null;
 
     /**
      * @param callable|null $clientFactory
@@ -30,6 +31,29 @@ class PerfbaseClientProvider
         $this->clientFactory = $clientFactory ?? static function (Config $config): Perfbase {
             return new Perfbase($config);
         };
+    }
+
+    /**
+     * The client holds one trace, so one profiler owns it at a time. A profiler
+     * started inside another one (a command inside a request) gets false and
+     * stays part of the running trace.
+     */
+    public function claimTrace(object $owner): bool
+    {
+        if ($this->traceOwner !== null) {
+            return false;
+        }
+
+        $this->traceOwner = $owner;
+
+        return true;
+    }
+
+    public function releaseTrace(object $owner): void
+    {
+        if ($this->traceOwner === $owner) {
+            $this->traceOwner = null;
+        }
     }
 
     public function getClient(): ?Perfbase

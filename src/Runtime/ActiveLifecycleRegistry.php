@@ -19,6 +19,11 @@ class ActiveLifecycleRegistry
 
     public function setHttpLifecycle(RequestInterface $request, HttpRequestLifecycle $lifecycle): void
     {
+        $previous = $this->getHttpLifecycle($request);
+        if ($previous !== null && $previous !== $lifecycle) {
+            $previous->discard();
+        }
+
         $this->httpLifecycles[spl_object_id($request)] = $lifecycle;
     }
 
@@ -29,7 +34,22 @@ class ActiveLifecycleRegistry
 
     public function clearHttpLifecycle(RequestInterface $request): void
     {
+        $lifecycle = $this->getHttpLifecycle($request);
         unset($this->httpLifecycles[spl_object_id($request)]);
+        $lifecycle?->discard();
+    }
+
+    /**
+     * Drops every HTTP lifecycle that was never stopped.
+     */
+    public function clearHttpLifecycles(): void
+    {
+        $lifecycles = $this->httpLifecycles;
+        $this->httpLifecycles = [];
+
+        foreach ($lifecycles as $lifecycle) {
+            $lifecycle->discard();
+        }
     }
 
     public function setActiveConsoleLifecycle(ConsoleCommandLifecycle $lifecycle): void
@@ -44,7 +64,9 @@ class ActiveLifecycleRegistry
 
     public function clearActiveConsoleLifecycle(): void
     {
+        $lifecycle = $this->activeConsoleLifecycle;
         $this->activeConsoleLifecycle = null;
+        $lifecycle?->discard();
     }
 
     /**
@@ -71,8 +93,8 @@ class ActiveLifecycleRegistry
 
     public function reset(): void
     {
-        $this->httpLifecycles = [];
-        $this->activeConsoleLifecycle = null;
+        $this->clearHttpLifecycles();
+        $this->clearActiveConsoleLifecycle();
         $this->consoleDepth = 0;
     }
 }
