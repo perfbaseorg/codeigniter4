@@ -3,11 +3,10 @@ parameters:
     paths:
         - src
         - tests
+    scanFiles:
+        - vendor/perfbase/php-sdk/perfbase_extension_stubs.php
     bootstrapFiles:
         - tools/phpstan/bootstrap.php
     parallel:
         maximumNumberOfProcesses: 1
-    ignoreErrors:
-        # In the extension, checked with function_exists() before the first use.
-        - '#^Function perfbase_decode not found\.$#'
     reportUnmatchedIgnoredErrors: false

@@ -194,9 +194,6 @@ class ShowCommandTest extends BufferTestCase
     #[PreserveGlobalState(false)]
     public function testAnExtensionThatCannotDecodeIsNamed(): void
     {
-        if (function_exists('perfbase_decode')) {
-            $this->markTestSkipped('The installed extension can decode');
-        }
         $this->mode('sync');
 
         [$status, $text] = $this->show(['run' => 'orders:import'], false);
@@ -204,6 +201,27 @@ class ShowCommandTest extends BufferTestCase
         $this->assertSame(EXIT_ERROR, $status);
         $this->assertStringContainsString('Update it', $text);
         $this->assertStringNotContainsString('imported', $text);
+    }
+
+    public function testATraceOfTheInstalledExtensionReadsAsText(): void
+    {
+        if (!extension_loaded('perfbase') || !function_exists('perfbase_decode')) {
+            $this->markTestSkipped('Needs an extension that can decode');
+        }
+
+        perfbase_enable('real', 0);
+        usleep(2000);
+        perfbase_disable('real');
+        $trace = perfbase_decode((string) perfbase_get_data());
+        perfbase_reset();
+        $this->assertIsArray($trace);
+
+        $text = '';
+        foreach (TraceText::lines($trace) as $line) {
+            $text .= $line . "\n";
+        }
+        $this->assertStringContainsString('calls of "real":', $text);
+        $this->assertStringContainsString('usleep', $text);
     }
 
     public function testATraceReadsAsText(): void
@@ -299,9 +317,8 @@ class ShowCommandTest extends BufferTestCase
      */
     private function show(array $params = [], bool $withDecoder = true): array
     {
-        if ($withDecoder) {
-            require_once dirname(__DIR__) . '/Fixtures/decode.php';
-        }
+        $GLOBALS['perfbase_test_no_decoder'] = !$withDecoder;
+        require_once dirname(__DIR__) . '/Fixtures/decode.php';
 
         $this->resetStreamFilterBuffer();
         $status = (int) $this->commands()->run('perfbase:show', $params);
