@@ -150,7 +150,7 @@ final class PerfbaseFilterTest extends CodeIgniterTestCase
         self::assertNull($filter->before($request));
         self::assertSame($response, $filter->after($request, $response));
         self::assertSame(1, $this->client->submitCalls);
-        self::assertSame(0, $this->client->resetCalls);
+        self::assertSame(1, $this->client->resetCalls);
     }
 
     private function makeRequest(string $uri): IncomingRequest

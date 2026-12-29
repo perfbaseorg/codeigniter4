@@ -122,7 +122,7 @@ final class HttpRequestLifecycleTest extends CodeIgniterTestCase
         $lifecycle->stopProfiling();
 
         self::assertSame(1, $client->submitCalls);
-        self::assertSame(0, $client->resetCalls);
+        self::assertSame(1, $client->resetCalls);
         self::assertSame('404', $client->attributes['http_status_code']);
     }
 
@@ -137,7 +137,7 @@ final class HttpRequestLifecycleTest extends CodeIgniterTestCase
         $lifecycle->setException(new \RuntimeException('http boom'));
         $lifecycle->stopProfiling();
 
-        self::assertSame('http boom', $client->attributes['exception']);
+        self::assertSame(\RuntimeException::class, $client->attributes['exception']);
     }
 
     public function testControllerFallbackAndUserIdAreCaptured(): void

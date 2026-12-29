@@ -59,10 +59,10 @@ final class PerfbaseExceptionsTest extends CodeIgniterTestCase
         $exceptions->exceptionHandler($throwable);
 
         self::assertSame($throwable, $exceptions->delegatedException);
-        self::assertSame('uncaught boom', $client->attributes['exception']);
+        self::assertSame(\RuntimeException::class, $client->attributes['exception']);
         self::assertSame('500', $client->attributes['http_status_code']);
         self::assertSame(1, $client->submitCalls);
-        self::assertSame(0, $client->resetCalls);
+        self::assertSame(1, $client->resetCalls);
         self::assertNull($registry->getHttpLifecycle($request));
     }
 

@@ -41,6 +41,8 @@ abstract class AbstractProfiler
             return;
         }
 
+        $claimed = false;
+
         try {
             // Decide before touching the SDK: a disabled or filtered context must
             // not build a client (which fails and logs when no API key is set).
@@ -57,11 +59,19 @@ abstract class AbstractProfiler
                 return;
             }
 
+            if (!$this->clientProvider->claimTrace($this)) {
+                return;
+            }
+
+            $claimed = true;
             $this->client->startTraceSpan($this->spanName);
             $this->setDefaultAttributes();
             $this->started = true;
         } catch (\Throwable $throwable) {
             $this->started = false;
+            if ($claimed) {
+                $this->clearTrace();
+            }
             $this->errorHandler->handle($throwable, 'start_profiling');
         }
     }
@@ -82,7 +92,6 @@ abstract class AbstractProfiler
             }
 
             if (!$this->shouldSubmitTrace()) {
-                $this->client->reset();
                 return;
             }
 
@@ -100,7 +109,33 @@ abstract class AbstractProfiler
         } catch (\Throwable $throwable) {
             $this->errorHandler->handle($throwable, 'stop_profiling');
         } finally {
-            $this->started = false;
+            $this->clearTrace();
+        }
+    }
+
+    /**
+     * Drops a started trace without submitting it, for a lifecycle that ends
+     * without being stopped. Does nothing when this profiler holds no trace.
+     */
+    public function discard(): void
+    {
+        if ($this->started) {
+            $this->clearTrace();
+        }
+    }
+
+    private function clearTrace(): void
+    {
+        $this->started = false;
+
+        try {
+            if ($this->client !== null) {
+                $this->client->reset();
+            }
+        } catch (\Throwable $throwable) {
+            $this->errorHandler->handle($throwable, 'reset_trace');
+        } finally {
+            $this->clientProvider->releaseTrace($this);
         }
     }
 
@@ -119,9 +154,12 @@ abstract class AbstractProfiler
         }
     }
 
+    /**
+     * Records the class name only: messages can hold personal data and secrets.
+     */
     public function setException(\Throwable $throwable): void
     {
-        $this->setAttribute('exception', $throwable->getMessage());
+        $this->setAttribute('exception', get_debug_type($throwable));
     }
 
     public function setExitCode(int $exitCode): void

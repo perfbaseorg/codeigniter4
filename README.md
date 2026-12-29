@@ -263,6 +263,7 @@ The HTTP lifecycle sets:
 - `user_ip`
 - `user_agent`
 - `user_id` when available
+- `exception` (the exception class name, never its message) on uncaught exceptions
 - `hostname`
 - `environment`
 - `app_version`
@@ -279,9 +280,9 @@ The package:
 - starts profiling before the command runs
 - records the command name as the action
 - records exit codes on completion
-- records thrown exceptions on failure
+- records the class name of a thrown exception on failure (never its message)
 - always clears active command state after completion
-- profiles only the outermost command: commands started from another command (`$this->call()`, `command()`) are part of the outer trace
+- profiles only the outermost command: commands started from another command (`$this->call()`, `command()`) are part of the outer trace, and so is a command run inside a profiled HTTP request
 - skips long-running commands by default (`excludeConsole = ['serve', 'queue:work']`). A trace for `spark serve` or a `codeigniter4/queue` worker would only end when the process exits. If you override `excludeConsole`, keep these entries
 
 ## Filter Matching
@@ -383,6 +384,7 @@ The package is designed to be safe under FrankenPHP worker mode:
 
 - request and command state is kept only in the active lifecycle registry
 - successful, failed, and exceptional flows all clear active lifecycle state
+- the trace is cleared when a profile ends, also after a failed upload, so it never carries into the next request or command. A request whose `after` filter is skipped (a redirect or 404 thrown past it, or a later filter answering) is not sent
 - no request-specific data is cached in the client provider, error handler, or exception service
 
 If you run CodeIgniter under FrankenPHP workers:
