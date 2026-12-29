@@ -8,7 +8,6 @@ use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Database\Config as Database;
 use Perfbase\CodeIgniter4\Models\PerfbaseTraceModel;
-use RuntimeException;
 
 /**
  * One row per trace. Every step is a single statement: no transaction and no
@@ -37,7 +36,7 @@ class DatabaseBuffer extends TraceBuffer
         // the trace. Running out of memory would end the application's request.
         $limit = ini_parse_quantity((string) ini_get('memory_limit'));
         if ($limit > 0 && strlen($payload) * self::MEMORY_PER_BYTE > $limit - memory_get_usage()) {
-            throw new RuntimeException('Not enough memory to store the trace');
+            throw new BufferException('Not enough memory to store the trace');
         }
 
         $this->check($this->query()->insert([
@@ -105,19 +104,7 @@ class DatabaseBuffer extends TraceBuffer
             while (($row = array_shift($rows)) !== null) {
                 $payload = base64_decode((string) $row['payload'], true);
 
-                if (
-                    $payload === false
-                    || $payload === ''
-                    || strlen($payload) !== (int) $row['size']
-                    || (string) $row['uuid'] === ''
-                    || (string) $row['extension_version'] === ''
-                    || (int) $row['wire_version'] <= 0
-                ) {
-                    $damaged[] = $row['id'];
-                    continue;
-                }
-
-                $traces[] = [
+                $trace = [
                     'key' => $row['id'],
                     'id' => (string) $row['uuid'],
                     'w' => (int) $row['wire_version'],
@@ -125,6 +112,21 @@ class DatabaseBuffer extends TraceBuffer
                     't' => (string) $row['created_at'],
                     'payload' => $payload,
                 ];
+
+                if (
+                    $payload === false
+                    || $payload === ''
+                    || strlen($payload) !== (int) $row['size']
+                    || $trace['id'] === ''
+                    || $trace['v'] === ''
+                    || $trace['w'] <= 0
+                    || self::header($trace) === null
+                ) {
+                    $damaged[] = $row['id'];
+                    continue;
+                }
+
+                $traces[] = $trace;
             }
         }
 
@@ -267,7 +269,7 @@ class DatabaseBuffer extends TraceBuffer
     private function check(mixed $result): void
     {
         if ($result === false) {
-            throw new RuntimeException('A database query failed');
+            throw new BufferException('A database query failed');
         }
     }
 }

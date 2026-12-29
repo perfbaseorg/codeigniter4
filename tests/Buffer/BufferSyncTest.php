@@ -333,6 +333,77 @@ class BufferSyncTest extends BufferTestCase
         $this->assertSame(0, $this->buffer()->count());
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function headerStores(): array
+    {
+        return ['sqlite' => ['sqlite'], 'file' => ['file']];
+    }
+
+    #[DataProvider('headerStores')]
+    public function testATraceWithAHeaderTheIngestCannotReadIsDropped(string $backend): void
+    {
+        $this->useBackend($backend);
+        $this->buffer()->store('trace-0', '1.0.0', 1);
+        $this->buffer()->store('trace-1', '1.0.0', 1);
+        $this->buffer()->store('long', str_repeat('9', 2000), 1);
+        $bad = 1;
+        if ($backend === 'sqlite') {
+            // Not UTF-8, so no JSON can be made of it. A file cannot hold this and still be read.
+            $this->buffer()->store('bytes', '1.0.0', 1);
+            $this->connection()->table('perfbase_traces')
+                ->set('extension_version', "1.0\xff")->where('payload', base64_encode('bytes'))->update();
+            $bad++;
+        }
+
+        // As the real ingest: a header over 1 KB fails the request, one that is not JSON its trace.
+        $this->assertSame(EXIT_SUCCESS, $this->sync(function (array $traces, int $number): array {
+            $body = (string) $this->client->requests[$number - 1]['options']['body'];
+            $offset = 4;
+            foreach ($traces as $trace) {
+                $length = unpack('N', substr($body, $offset, 4))[1];
+                if ($length > 1024) {
+                    return [400, null];
+                }
+                $offset += 8 + $length + strlen($trace['payload']);
+            }
+
+            return [200, ['results' => array_map(static fn (array $trace): array => isset($trace['id'])
+                ? ['id' => $trace['id'], 'status' => 202]
+                : ['id' => '', 'status' => 400], $traces)]];
+        }));
+
+        $this->assertSame(['trace-0', 'trace-1'], array_column($this->client->requests[0]['traces'], 'payload'));
+        $this->assertSame(0, $this->buffer()->count());
+        $this->assertStringContainsString("removed $bad damaged traces.", $this->perfbaseLogs());
+        $this->assertStringNotContainsString('refused', $this->perfbaseLogs());
+    }
+
+    public function testTheAdviceOfAFolderThatCannotBeReadReachesTheOperator(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('root can read every folder.');
+        }
+        $this->useBackend('file');
+        $this->buffer()->store('secretPayload', '1.0.0', 1);
+        chmod($this->directory . '/traces', 0);
+
+        try {
+            foreach ([[], ['dry-run' => null]] as $params) {
+                (new \ReflectionProperty(\CodeIgniter\Test\TestLogger::class, 'op_logs'))->setValue(null, []);
+                $this->assertSame(EXIT_ERROR, $this->sync(null, $params));
+
+                foreach ([$this->getStreamFilterBuffer(), $this->perfbaseLogs()] as $shown) {
+                    $this->assertStringContainsString('Run `perfbase:sync` as the user of your app.', $shown);
+                    $this->assertStringNotContainsString('secretPayload', $shown);
+                }
+            }
+        } finally {
+            chmod($this->directory . '/traces', 0700);
+        }
+    }
+
     private function age(int $seconds): void
     {
         if ($this->backend === 'file') {

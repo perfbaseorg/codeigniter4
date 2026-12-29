@@ -10,11 +10,11 @@ use CodeIgniter\HTTP\CURLRequest;
 use CodeIgniter\HTTP\Response;
 use CodeIgniter\HTTP\URI;
 use Config\App;
+use Perfbase\CodeIgniter4\Buffer\BufferException;
 use Perfbase\CodeIgniter4\Buffer\TraceBuffer;
 use Perfbase\CodeIgniter4\Config\Perfbase as PerfbaseConfig;
 use Perfbase\CodeIgniter4\Support\BulkRequest;
 use Perfbase\SDK\Config;
-use RuntimeException;
 
 /**
  * `php spark perfbase:sync`: send the buffered traces in bulk. Never profiled.
@@ -62,7 +62,7 @@ class PerfbaseSyncCommand extends BaseCommand
 
             return $this->sendWaiting($config, $buffer);
         } catch (\Throwable $throwable) {
-            return $this->failed($config, sprintf('sending failed (%s), the traces are kept.', get_class($throwable)));
+            return $this->failed($config, sprintf('sending failed (%s), the traces are kept.', TraceBuffer::reason($throwable)));
         }
     }
 
@@ -223,24 +223,20 @@ class PerfbaseSyncCommand extends BaseCommand
     {
         $stream = fopen('php://temp', 'w+b');
         if ($stream === false) {
-            throw new RuntimeException('No room to build the request');
+            throw new BufferException('No room to build the request');
         }
 
         $write = static function (string $bytes) use ($stream): void {
             if (@fwrite($stream, $bytes) !== strlen($bytes)) {
-                throw new RuntimeException('No room to build the request');
+                throw new BufferException('No room to build the request');
             }
         };
 
         try {
             $write('PBB1');
             foreach ($traces as $i => $trace) {
-                $header = (string) json_encode([
-                    'id' => $trace['id'],
-                    'w' => $trace['w'],
-                    'v' => $trace['v'],
-                    't' => $trace['t'],
-                ]);
+                // Checked when the trace was claimed, so there is one.
+                $header = (string) TraceBuffer::header($trace);
                 $write(pack('N', strlen($header)) . $header . pack('N', strlen($trace['payload'])));
                 $write($trace['payload']);
                 unset($traces[$i]['payload'], $trace);

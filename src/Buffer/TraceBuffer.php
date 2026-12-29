@@ -26,8 +26,11 @@ abstract class TraceBuffer
     /** `PBB1`, before the first trace. */
     protected const BODY_BYTES = 4;
 
-    /** Around each payload: two lengths, and a header of 1024 bytes at most. */
-    private const FRAME_BYTES = 1032;
+    /** The ingest refuses the whole request over a longer header. */
+    private const HEADER_BYTES = 1024;
+
+    /** Around each payload: two lengths of 4 bytes and the header. */
+    private const FRAME_BYTES = self::HEADER_BYTES + 8;
 
     private static bool $problemReported = false;
 
@@ -109,8 +112,7 @@ abstract class TraceBuffer
                 't' => gmdate('Y-m-d\TH:i:s\Z'),
             ], $payload);
         } catch (\Throwable $exception) {
-            // The class only: a database error quotes the whole trace.
-            $message = sprintf('a trace could not be stored (%s).', get_class($exception));
+            $message = sprintf('a trace could not be stored (%s).', self::reason($exception));
 
             if ($this->config->debug) {
                 throw new PerfbaseException($message);
@@ -123,6 +125,26 @@ abstract class TraceBuffer
                 ini_set('zend.exception_ignore_args', $arguments);
             }
         }
+    }
+
+    /**
+     * The header of a trace in a request, or null when the ingest could never read it.
+     *
+     * @param array<string, mixed> $trace
+     */
+    public static function header(array $trace): ?string
+    {
+        $header = json_encode(['id' => $trace['id'], 'w' => $trace['w'], 'v' => $trace['v'], 't' => $trace['t']]);
+
+        return $header === false || strlen($header) > self::HEADER_BYTES ? null : $header;
+    }
+
+    /**
+     * What may be said about a failure: a database error, for one, quotes the whole trace.
+     */
+    public static function reason(\Throwable $exception): string
+    {
+        return $exception instanceof BufferException ? $exception->getMessage() : get_class($exception);
     }
 
     /**
