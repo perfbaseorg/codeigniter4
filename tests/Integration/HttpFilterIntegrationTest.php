@@ -9,6 +9,7 @@ use Perfbase\CodeIgniter4\Tests\Support\CodeIgniterTestCase;
 use CodeIgniter\Test\FeatureTestTrait;
 use Perfbase\CodeIgniter4\Filters\PerfbaseFilter;
 use Perfbase\CodeIgniter4\Runtime\ActiveLifecycleRegistry;
+use Perfbase\CodeIgniter4\Tests\Fixtures\AnsweringFilter;
 use Perfbase\CodeIgniter4\Tests\Fixtures\RecordingPerfbaseClient;
 use Perfbase\CodeIgniter4\Tests\Fixtures\TestPerfbaseClientProvider;
 
@@ -114,7 +115,7 @@ final class HttpFilterIntegrationTest extends CodeIgniterTestCase
         self::assertSame(['http'], $this->client->startedSpans);
         self::assertSame('404', $this->client->attributes['http_status_code']);
         self::assertSame(1, $this->client->submitCalls);
-        self::assertSame(0, $this->client->resetCalls);
+        self::assertSame(1, $this->client->resetCalls);
         self::assertSame(0, $this->countTrackedHttpLifecycles());
     }
 
@@ -134,6 +135,25 @@ final class HttpFilterIntegrationTest extends CodeIgniterTestCase
             $this->client->startedSpans
         );
         self::assertSame(2, $this->client->submitCalls);
+        self::assertSame(0, $this->countTrackedHttpLifecycles());
+    }
+
+    public function testTraceIsClearedWhenTheAfterFilterIsSkipped(): void
+    {
+        $filters = config('Filters');
+        $filters->aliases['answer'] = AnsweringFilter::class;
+        $filters->globals['before'][] = 'answer';
+
+        $routes = [['GET', 'busy', static fn (): string => 'ok']];
+        $this->withRoutes($routes)->call('GET', 'busy')->assertStatus(429);
+
+        array_pop($filters->globals['before']);
+        $this->withRoutes($routes)->call('GET', 'busy')->assertOK();
+
+        // The skipped request is dropped and the next one gets its own trace.
+        self::assertSame(['http', 'http'], $this->client->startedSpans);
+        self::assertSame(1, $this->client->submitCalls);
+        self::assertSame(2, $this->client->resetCalls);
         self::assertSame(0, $this->countTrackedHttpLifecycles());
     }
 

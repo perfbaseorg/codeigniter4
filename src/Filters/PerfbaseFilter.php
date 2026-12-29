@@ -56,6 +56,8 @@ class PerfbaseFilter implements FilterInterface
                 $method
             );
 
+            // A leftover means an earlier request never reached "after".
+            $registry->clearHttpLifecycles();
             $registry->setHttpLifecycle($request, $lifecycle);
             $lifecycle->startProfiling();
         } catch (\Throwable $throwable) {

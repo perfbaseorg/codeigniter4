@@ -32,7 +32,7 @@ final class ConsoleCommandLifecycleTest extends TestCase
         self::assertSame('test:ok', $client->attributes['action']);
         self::assertSame('console', $client->attributes['source']);
         self::assertSame('17', $client->attributes['exit_code']);
-        self::assertSame('cli boom', $client->attributes['exception']);
+        self::assertSame(\RuntimeException::class, $client->attributes['exception']);
     }
 
     public function testDisabledAndExcludedConsoleCommandsDoNotProfile(): void

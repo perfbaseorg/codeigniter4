@@ -59,3 +59,14 @@ Events::on('perfbase_post_command', static function (...$args): void {
         $registry->clearActiveConsoleLifecycle();
     }
 });
+
+// The "after" filter is skipped when a later filter answers the request, or on a
+// redirect or 404 thrown past it. Older CodeIgniter releases do not fire this
+// event then; the filter drops the leftover when the next request starts.
+Events::on('post_system', static function (): void {
+    try {
+        service('perfbaseLifecycleRegistry')->clearHttpLifecycles();
+    } catch (\Throwable $throwable) {
+        service('perfbaseErrorHandler')->handle($throwable, 'perfbase_post_system');
+    }
+});

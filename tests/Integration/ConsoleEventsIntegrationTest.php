@@ -78,7 +78,7 @@ final class ConsoleEventsIntegrationTest extends CodeIgniterTestCase
         } finally {
             self::assertSame(['cli'], $this->client->startedSpans);
             self::assertSame('1', $this->client->attributes['exit_code']);
-            self::assertSame('cli boom', $this->client->attributes['exception']);
+            self::assertSame(\RuntimeException::class, $this->client->attributes['exception']);
             self::assertSame(1, $this->client->submitCalls);
             self::assertNull($this->registry->getActiveConsoleLifecycle());
         }
