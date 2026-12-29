@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/codeigniter-4.x-blue" alt="CodeIgniter Version">
 </p>
 
-This package is a thin adapter over [`perfbase/php-sdk`](https://packagist.org/packages/perfbase/php-sdk). It wires CodeIgniter request and Spark command lifecycles into the Perfbase SDK without adding its own transport, queueing, or buffering layer.
+This package is a thin adapter over [`perfbase/php-sdk`](https://packagist.org/packages/perfbase/php-sdk). It wires CodeIgniter request and Spark command lifecycles into the Perfbase SDK. Traces are sent by the SDK as they finish, or, if you choose so, kept and sent in bulk by this package (see [Sending](#sending)).
 
 ## What This Package Supports
 
@@ -41,7 +41,7 @@ Not supported in v1:
 - PHP `>=8.2 <8.7`
 - CodeIgniter `^4.3.8` (verified up to `4.7`)
 - Perfbase PHP extension
-- `perfbase/php-sdk` `^1.9`
+- `perfbase/php-sdk` `^1.10`
 
 Optional:
 
@@ -121,6 +121,12 @@ public array $includeHttp = ['*'];
 public array $excludeHttp = [];
 public array $includeConsole = ['*'];
 public array $excludeConsole = ['serve', 'queue:work'];
+public string $sendingMode = 'sync';   // sync, database or file
+public int $bufferMaxMegabytes = 100;
+public int $bufferMaxHours = 24;
+public string $bufferDbGroup = '';     // the default database group when empty
+public string $bufferTable = 'perfbase_traces';
+public string $bufferPath = '';        // writable/perfbase when empty
 ```
 
 ### Environment Variables
@@ -142,6 +148,12 @@ perfbase.includeHttp=*
 perfbase.excludeHttp=
 perfbase.includeConsole=*
 perfbase.excludeConsole=
+perfbase.sendingMode=sync
+perfbase.bufferMaxMegabytes=100
+perfbase.bufferMaxHours=24
+perfbase.bufferDbGroup=
+perfbase.bufferTable=perfbase_traces
+perfbase.bufferPath=
 ```
 
 A blank value (for example `perfbase.flags=`) means "not set" and keeps the default from the config class. Numeric values such as `perfbase.timeout=12` are cast to the types the SDK requires.
@@ -176,6 +188,56 @@ final class Perfbase extends BasePerfbase
     public array $excludeConsole = ['serve', 'queue:work', 'cache:*', 'migrate:*'];
 }
 ```
+
+## Sending
+
+| `sendingMode` | What happens | Choose it when |
+| --- | --- | --- |
+| `sync` (default) | Each trace is sent when its request or command ends | You want no setup and can spare the upload time |
+| `database` | The trace is saved as one row; `php spark perfbase:sync` sends rows in bulk | Requests should wait for one database insert, not for an upload, or you have several servers |
+| `file` | The trace is saved as one file in `writable/perfbase`; `php spark perfbase:sync` sends them | Requests should wait for one local file write only, and you want no database writes |
+
+Set it in `app/Config/Perfbase.php` (`public string $sendingMode = 'file';`) or with `perfbase.sendingMode=file` in `.env`.
+
+For `database`, make the table once:
+
+```bash
+php spark migrate -n 'Perfbase\CodeIgniter4'
+```
+
+`php spark migrate --all` includes this migration too, whatever the mode. Unused, the table stays empty.
+
+For `database` and `file`, add a cron line:
+
+```cron
+* * * * * cd /path/to/app && php spark perfbase:sync >> /dev/null 2>&1
+```
+
+With [codeigniter4/tasks](https://github.com/codeigniter4/tasks) you can schedule it in `app/Config/Tasks.php` instead:
+
+```php
+$schedule->command('perfbase:sync')->everyMinute();
+```
+
+Then add `tasks:run` to `excludeConsole`, or every run of the scheduler records a trace of its own.
+
+- `php spark perfbase:sync --dry-run` shows how much is waiting.
+- `php spark perfbase:clear` deletes what is waiting. It asks first; `--force` does not.
+- With `file`, only the owner can read the folder, so run the cron line as the same user as your app. Each server has its own folder and needs its own cron line. A `bufferPath` inside the web folder is refused and traces are sent at once.
+- With `database`, a trace saved while your app has a transaction open goes over a second connection, so it never joins or breaks that transaction. SQLite allows one writer: there such a trace is dropped if your transaction has already written.
+- A trace too large to save within PHP's `memory_limit` is dropped and logged.
+- The two commands are never profiled.
+- If a query fails, CodeIgniter writes its own log entry with the database's error message.
+
+### Limits
+
+- Buffer full (100 MB): new traces are dropped, with at most one log line per hour. The size is checked about every 10 seconds, so it can run slightly over.
+- Trace older than 24 hours: deleted unsent, and the number is logged.
+- Ingest unreachable, key refused or monthly limit reached: everything waits for the next run.
+- A trace the ingest will never accept (too large or malformed): deleted and logged.
+- One upload may take 60 seconds; `timeout` only limits how long connecting may take.
+- A run stops after 50 seconds. A run that is killed loses nothing; its traces are free again after 2 minutes. A trace the ingest had already accepted may then be sent twice.
+- The buffer's log lines have the level `error`, because CodeIgniter's production setting drops warnings.
 
 ## Verification and Diagnostics
 

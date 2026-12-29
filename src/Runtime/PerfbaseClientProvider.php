@@ -7,6 +7,8 @@ namespace Perfbase\CodeIgniter4\Runtime;
 use Perfbase\CodeIgniter4\Config\Perfbase as PerfbaseConfig;
 use Perfbase\CodeIgniter4\Support\ErrorHandler;
 use Perfbase\SDK\Config;
+use Perfbase\SDK\Extension\ExtensionInterface;
+use Perfbase\SDK\Extension\PerfbaseExtension;
 use Perfbase\SDK\Perfbase;
 
 class PerfbaseClientProvider
@@ -21,16 +23,31 @@ class PerfbaseClientProvider
     private bool $initialized = false;
     private ?object $traceOwner = null;
 
+    private ?ExtensionInterface $extension;
+
     /**
      * @param callable|null $clientFactory
      */
-    public function __construct(PerfbaseConfig $config, ErrorHandler $errorHandler, $clientFactory = null)
-    {
+    public function __construct(
+        PerfbaseConfig $config,
+        ErrorHandler $errorHandler,
+        $clientFactory = null,
+        ?ExtensionInterface $extension = null
+    ) {
         $this->config = $config;
         $this->errorHandler = $errorHandler;
-        $this->clientFactory = $clientFactory ?? static function (Config $config): Perfbase {
-            return new Perfbase($config);
+        $this->extension = $extension;
+        $this->clientFactory = $clientFactory ?? static function (Config $config) use ($extension): Perfbase {
+            return new Perfbase($config, $extension);
         };
+    }
+
+    /**
+     * The extension the client uses, for the versions of a buffered trace.
+     */
+    public function getExtension(): ExtensionInterface
+    {
+        return $this->extension ??= new PerfbaseExtension();
     }
 
     /**

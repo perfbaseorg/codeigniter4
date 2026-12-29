@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Perfbase\CodeIgniter4\Lifecycle;
 
+use Perfbase\CodeIgniter4\Buffer\TraceBuffer;
 use Perfbase\CodeIgniter4\Config\Perfbase;
 use Perfbase\CodeIgniter4\Runtime\PerfbaseClientProvider;
 use Perfbase\CodeIgniter4\Support\ErrorHandler;
@@ -95,6 +96,13 @@ abstract class AbstractProfiler
                 return;
             }
 
+            $buffer = TraceBuffer::make($this->config);
+            if ($buffer !== null) {
+                $this->bufferTrace($this->client, $buffer);
+
+                return;
+            }
+
             $result = $this->client->submitTrace();
             if (!$result->isSuccess()) {
                 $this->errorHandler->handle(
@@ -111,6 +119,27 @@ abstract class AbstractProfiler
         } finally {
             $this->clearTrace();
         }
+    }
+
+    /**
+     * Take the finished trace from the extension and keep it for perfbase:sync.
+     * The caller clears the trace, also when this fails.
+     */
+    private function bufferTrace(PerfbaseClient $client, TraceBuffer $buffer): void
+    {
+        $extension = $this->clientProvider->getExtension();
+
+        // As submitTrace() does, so that both ways record the same.
+        $client->setAttribute('feature_flags', (string) $extension->getFlags());
+        $payload = $client->getTraceData();
+        $version = $extension->getVersion();
+        $wireVersion = $extension->getWireVersion();
+
+        if ($payload === '' || $version === '' || $wireVersion <= 0) {
+            throw new \RuntimeException('Extension returned no usable trace');
+        }
+
+        $buffer->store($payload, $version, $wireVersion);
     }
 
     /**

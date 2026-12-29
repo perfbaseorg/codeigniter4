@@ -21,6 +21,26 @@ class Perfbase extends BaseConfig
     public string $appVersion = '';
     public ?string $userResolver = null;
 
+    /**
+     * `sync` sends each trace when its request or command ends. `database` and
+     * `file` keep it for `php spark perfbase:sync`.
+     */
+    public string $sendingMode = 'sync';
+
+    /** A full buffer drops new traces. */
+    public int $bufferMaxMegabytes = 100;
+
+    /** Older traces are deleted unsent. */
+    public int $bufferMaxHours = 24;
+
+    /** `database`: the connection group; the default group when empty. */
+    public string $bufferDbGroup = '';
+
+    public string $bufferTable = 'perfbase_traces';
+
+    /** `file`: a folder outside the web folder; `writable/perfbase` when empty. */
+    public string $bufferPath = '';
+
     /** @var array<int, int>|string */
     public array|string $profileHttpStatusCodes = '';
 
@@ -58,6 +78,12 @@ class Perfbase extends BaseConfig
             'flags' => $this->flags,
             'appVersion' => $this->appVersion,
             'userResolver' => $this->userResolver,
+            'sendingMode' => $this->sendingMode,
+            'bufferMaxMegabytes' => $this->bufferMaxMegabytes,
+            'bufferMaxHours' => $this->bufferMaxHours,
+            'bufferDbGroup' => $this->bufferDbGroup,
+            'bufferTable' => $this->bufferTable,
+            'bufferPath' => $this->bufferPath,
             'profileHttpStatusCodes' => is_array($this->profileHttpStatusCodes)
                 ? $this->profileHttpStatusCodes
                 : $this->defaultProfileHttpStatusCodes(),
@@ -81,6 +107,12 @@ class Perfbase extends BaseConfig
         $this->flags = $this->normalizeInt($this->envValue('perfbase.flags'), $defaults['flags']);
         $this->appVersion = $this->normalizeString($this->envValue('perfbase.appVersion'), $defaults['appVersion']);
         $this->userResolver = $this->normalizeEnvNullableString('perfbase.userResolver', $defaults['userResolver']);
+        $this->sendingMode = $this->normalizeString($this->envValue('perfbase.sendingMode'), $defaults['sendingMode']);
+        $this->bufferMaxMegabytes = $this->normalizeInt($this->envValue('perfbase.bufferMaxMegabytes'), $defaults['bufferMaxMegabytes']);
+        $this->bufferMaxHours = $this->normalizeInt($this->envValue('perfbase.bufferMaxHours'), $defaults['bufferMaxHours']);
+        $this->bufferDbGroup = $this->normalizeString($this->envValue('perfbase.bufferDbGroup'), $defaults['bufferDbGroup']);
+        $this->bufferTable = $this->normalizeString($this->envValue('perfbase.bufferTable'), $defaults['bufferTable']);
+        $this->bufferPath = $this->normalizeString($this->envValue('perfbase.bufferPath'), $defaults['bufferPath']);
         $this->profileHttpStatusCodes = $this->normalizeIntList(
             $this->envValue('perfbase.profileHttpStatusCodes'),
             $defaults['profileHttpStatusCodes']
